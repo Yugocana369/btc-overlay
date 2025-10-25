@@ -12,9 +12,6 @@
     --dim: #777777;
     --btc: #ff9500;
     --accent: #ff9500;
-    --green: #00ff66;
-    --red: #ff4444;
-    --warn: #ff4444;
   }
 
   * {
@@ -90,23 +87,6 @@
     word-break: break-word;
   }
 
-  .change-line {
-    font-size: 36px;
-    margin-top: 8px;
-    font-weight: 600;
-  }
-  .green { color: var(--green); }
-  .red   { color: var(--red); }
-
-  /* status line under price for debugging fetch */
-  .status-line {
-    font-size: 18px;
-    margin-top: 12px;
-    min-height: 24px;
-    color: var(--warn);
-    font-weight: 500;
-  }
-
   /* FOOTER */
   .footer-block {
     display: flex;
@@ -132,6 +112,7 @@
     gap: 14px;
   }
 
+  /* Bull Bitcoin logo */
   .brand-logo {
     width: 160px;
     height: 160px;
@@ -155,10 +136,8 @@
     color: var(--accent);
   }
 
-  /* responsive */
   @media (max-width: 1000px) {
     .big-price { font-size: 120px; }
-    .change-line { font-size: 28px; }
     .title { font-size: 32px; }
     .slogan { font-size: 20px; }
     .clock-line { font-size: 20px; }
@@ -183,12 +162,8 @@
   <div class="price-block">
     <div class="label">BITCOIN PRICE (USD)</div>
 
+    <!-- Just the live number -->
     <div id="btc-price" class="big-price">$00,000</div>
-
-    <div id="btc-change" class="change-line">…</div>
-
-    <!-- debug / status output to see what's happening -->
-    <div id="status-line" class="status-line"></div>
   </div>
 
   <!-- FOOTER -->
@@ -226,76 +201,37 @@ window.addEventListener('DOMContentLoaded', function () {
   updateClock();
   setInterval(updateClock,1000);
 
-  /* STATUS helper */
-  function showStatus(msg) {
-    var sEl = document.getElementById("status-line");
-    if (sEl) sEl.textContent = msg || "";
-  }
-
-  /* BTC PRICE (Bitstamp public ticker) */
-  // We'll ask https://www.bitstamp.net/api/v2/ticker/btcusd
-  // It returns JSON with .last = "current price in USD as string"
-  let lastPrice = null;
+  /*
+    LIVE BTC PRICE (Bitstamp)
+    We only update btc-price. No % change.
+    This is the cleanest and most compatible version.
+  */
 
   async function fetchPrice(){
     try {
-      showStatus("⏳ fetching price...");
       const res = await fetch("https://www.bitstamp.net/api/v2/ticker/btcusd", { cache:"no-store" });
-
-      // If OBS blocked the network, res.ok will probably be false or this will throw
-      if (!res.ok) {
-        showStatus("⚠ blocked / bad response");
-        return;
-      }
-
       const data = await res.json();
+      const priceNum = parseFloat(data.last); // "last" is current BTC/USD
 
-      // Try to parse number from data.last
-      const priceNum = parseFloat(data.last);
-      if (isNaN(priceNum)) {
-        showStatus("⚠ got invalid price");
-        return;
+      if (!isNaN(priceNum)) {
+        const priceEl  = document.getElementById("btc-price");
+
+        priceEl.textContent = priceNum.toLocaleString("en-US", {
+          style: "currency",
+          currency: "USD",
+          maximumFractionDigits: 0
+        });
       }
-
-      const priceEl  = document.getElementById("btc-price");
-      const changeEl = document.getElementById("btc-change");
-
-      // format like $67,321
-      priceEl.textContent = priceNum.toLocaleString("en-US", {
-        style: "currency",
-        currency: "USD",
-        maximumFractionDigits: 0
-      });
-
-      if (lastPrice !== null) {
-        const diff = priceNum - lastPrice;
-        const pct = (diff / lastPrice) * 100;
-        const pctText = pct.toFixed(2) + "%";
-
-        if (pct >= 0) {
-          changeEl.textContent = "▲ " + pctText;
-          changeEl.className = "change-line green";
-        } else {
-          changeEl.textContent = "▼ " + pctText;
-          changeEl.className = "change-line red";
-        }
-      } else {
-        changeEl.textContent = "…";
-        changeEl.className = "change-line";
-      }
-
-      lastPrice = priceNum;
-      showStatus(""); // clear status if success
     } catch (e) {
       console.log("Price fetch error", e);
-      showStatus("🚫 NETWORK BLOCKED IN OBS");
-      // Leave last known value on screen.
+      // If network is blocked, it will just keep whatever is already showing.
     }
   }
 
-  // pull now, then repeat
+  // initial load + repeat
   fetchPrice();
   setInterval(fetchPrice, 10000);
+
 });
 </script>
 
